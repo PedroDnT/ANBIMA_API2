@@ -51,3 +51,9 @@ htmlcov/
 
 # Node at root
 node_modules/
+
+# Stray venvs
+.venv-1/
+
+# Node at root
+node_modules/
