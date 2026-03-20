@@ -1,0 +1,53 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+*.pyd
+*.so
+build/
+dist/
+wheels/
+*.egg-info
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Vercel
+.vercel/
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+
+# Development
+*.log
+.ruff_cache/
+
+# Data files (Excel workbooks)
+*.xlsx
+*.xls
+
+.vercel
+.env*.local
+
+# Stray venvs
+.venv-1/
+
+# Node at root
+node_modules/

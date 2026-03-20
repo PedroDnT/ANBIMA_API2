@@ -1,0 +1,4 @@
+{
+  "private": true,
+  "description": "Root — see api/ for Python serverless API, nextjs/ for Next.js frontend"
+}

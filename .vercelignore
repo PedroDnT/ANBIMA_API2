@@ -1,0 +1,33 @@
+# Python local environments and artifacts
+.venv/
+.venv-1/
+venv/
+env/
+__pycache__/
+*.pyc
+*.pyo
+*.so
+
+# Vercel local cache/build artifacts
+.vercel/
+
+# Next.js subfolder (separate app, not this deployment)
+nextjs/
+
+# Node and local tooling
+node_modules/
+
+# Lock files (large, not needed at Vercel runtime)
+uv.lock
+package-lock.json
+
+# Local env files
+.env.local
+.env*.local
+
+# Non-runtime assets (reduces cold-start bundle size)
+tests/
+memory-bank/
+docs/
+parsepy
+pyproject.toml
