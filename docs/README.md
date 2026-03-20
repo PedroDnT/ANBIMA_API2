@@ -1,4 +1,7 @@
-# ANBIMA API Documentation
+// The text you provided is a markdown document outlining the documentation structure for the ANBIMA
+// API. It includes details on various documentation files such as API_QUICKREF.md,
+// VALIDATION_GUIDE.md, and VALIDATION_IMPLEMENTATION.md. It also provides guidance on getting started
+// with the API and additional resources like the GitHub repository and support channelsv# ANBIMA API Documentation
 
 This directory contains comprehensive documentation for the ANBIMA API.
 
