@@ -1,0 +1,977 @@
+openapi: "3.1.0"
+
+info:
+  title: ANBIMA Capital Market Bulletin API
+  version: "1.0.0"
+  description: |
+    REST API that proxies and parses ANBIMA Capital Market Bulletins
+    (`boletim-de-mercado-de-capitais`).
+
+    The API fetches Excel workbooks published by ANBIMA, parses their sheets,
+    normalises records into a structured format and exposes analysis endpoints
+    (growth, ranking, time-series) ready for charting.
+
+    **Base URL (production):** `https://anbimaapi.vercel.app`
+    **Base URL (local dev):** `http://localhost:8000`
+
+    ## Notes
+    - All dates follow **ISO 8601** (`YYYY-MM-DD` / `YYYY-MM`).
+    - Pagination defaults to `offset=0`, `limit=1000`.
+    - Parsing heavy workbooks can take a few seconds on first call; results are
+      cached for 30 minutes.
+
+servers:
+  - url: https://anbimaapi.vercel.app
+    description: Production (Vercel)
+  - url: http://localhost:8000
+    description: Local development
+
+tags:
+  - name: Meta
+    description: API health and discovery
+  - name: Publications
+    description: ANBIMA publication directory and raw/normalised data
+  - name: Sheets
+    description: Individual sheet access within a publication
+  - name: Analysis
+    description: Pre-computed analytics derived from sheet time-series data
+
+# ---------------------------------------------------------------------------
+# Paths
+# ---------------------------------------------------------------------------
+paths:
+
+  /health:
+    get:
+      operationId: getHealth
+      tags: [Meta]
+      summary: Health check
+      description: Returns `{"status":"ok"}` when the API is operational.
+      responses:
+        "200":
+          description: API is healthy.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+              example:
+                status: ok
+
+  /api/v1/publications:
+    get:
+      operationId: listPublications
+      tags: [Publications]
+      summary: List all ANBIMA publications
+      description: |
+        Fetches the full catalogue of Capital Market Bulletin publications from
+        the ANBIMA CMS.  Results are cached for 15 minutes.
+      responses:
+        "200":
+          description: Successful response with publication list.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicationListResponse"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/v1/publications/{published_at}:
+    get:
+      operationId: getPublication
+      tags: [Publications]
+      summary: Get full publication data
+      description: |
+        Downloads and parses the Excel workbook for the given date, returning
+        all raw rows and normalised records across every sheet.
+
+        Use `rows_offset`/`rows_limit` for raw-row pagination and
+        `normalized_offset`/`normalized_limit` for normalised-record pagination.
+        Filter normalised records with the optional query parameters.
+      parameters:
+        - $ref: "#/components/parameters/published_at"
+        - $ref: "#/components/parameters/rows_offset"
+        - $ref: "#/components/parameters/rows_limit"
+        - $ref: "#/components/parameters/normalized_offset"
+        - $ref: "#/components/parameters/normalized_limit"
+        - $ref: "#/components/parameters/columns"
+        - $ref: "#/components/parameters/text"
+        - name: month
+          in: query
+          description: Filter by month (`YYYY-MM`).
+          required: false
+          schema:
+            type: string
+            pattern: '^\d{4}-\d{2}$'
+          example: "2026-02"
+        - name: date
+          in: query
+          description: Filter by exact date (`YYYY-MM-DD`).
+          required: false
+          schema:
+            type: string
+            pattern: '^\d{4}-\d{2}-\d{2}$'
+          example: "2026-02-14"
+        - name: issuer
+          in: query
+          description: Case-insensitive substring filter on issuer name.
+          required: false
+          schema:
+            type: string
+        - name: instrument
+          in: query
+          description: Case-insensitive substring filter on instrument type.
+          required: false
+          schema:
+            type: string
+        - name: sector
+          in: query
+          description: Case-insensitive substring filter on sector.
+          required: false
+          schema:
+            type: string
+        - name: segment
+          in: query
+          description: Case-insensitive substring filter on segment.
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Publication parsed successfully.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicationDetailResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/v1/publications/{published_at}/sheets:
+    get:
+      operationId: listPublicationSheets
+      tags: [Sheets]
+      summary: List sheets in a publication
+      description: |
+        Returns a summary of every sheet in the workbook for the given date.
+        Each entry includes the sheet name, column headers, row counts, and
+        normalised-record counts — but **no row data**.  Use the individual
+        sheet endpoint to retrieve rows.
+      parameters:
+        - $ref: "#/components/parameters/published_at"
+      responses:
+        "200":
+          description: Sheet list returned successfully.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SheetListResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/v1/publications/{published_at}/sheets/{sheet_id}:
+    get:
+      operationId: getPublicationSheet
+      tags: [Sheets]
+      summary: Get a specific sheet
+      description: |
+        Returns rows and normalised records for a single sheet identified by
+        `sheet_id`, which may be a **zero-based integer index** or the
+        **sheet name** (exact match).
+
+        When `data_only=true` the rows are returned as plain objects instead
+        of `{sheet_name, row_index, data}` envelopes.
+      parameters:
+        - $ref: "#/components/parameters/published_at"
+        - $ref: "#/components/parameters/sheet_id"
+        - name: data_only
+          in: query
+          description: When `true`, return bare row objects instead of wrapped envelopes.
+          required: false
+          schema:
+            type: boolean
+            default: false
+        - $ref: "#/components/parameters/rows_offset"
+        - $ref: "#/components/parameters/rows_limit"
+        - $ref: "#/components/parameters/normalized_offset"
+        - $ref: "#/components/parameters/normalized_limit"
+        - $ref: "#/components/parameters/columns"
+        - $ref: "#/components/parameters/text"
+      responses:
+        "200":
+          description: Sheet data returned successfully.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SheetDetailResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/v1/publications/{published_at}/sheets/{sheet_id}/treated:
+    get:
+      operationId: getTreatedSheet
+      tags: [Sheets]
+      summary: Get treated (data-only) sheet rows
+      description: |
+        Convenience alias that always returns bare row objects (`data_only=true`).
+        Useful for downstream data processing that does not need envelope metadata.
+      parameters:
+        - $ref: "#/components/parameters/published_at"
+        - $ref: "#/components/parameters/sheet_id"
+        - $ref: "#/components/parameters/rows_offset"
+        - $ref: "#/components/parameters/rows_limit"
+      responses:
+        "200":
+          description: Treated rows returned successfully.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TreatedSheetResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/v1/publications/{published_at}/sheets/{sheet_id}/analysis/growth:
+    get:
+      operationId: analysisGrowth
+      tags: [Analysis]
+      summary: Class growth analysis
+      description: |
+        Extracts a time-series from the sheet, then computes absolute and
+        percentage growth between the **first** and **last** available periods
+        for every asset class.  Results are sorted descending by growth %.
+      parameters:
+        - $ref: "#/components/parameters/published_at"
+        - $ref: "#/components/parameters/sheet_id"
+      responses:
+        "200":
+          description: Growth analysis returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrowthAnalysisResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/v1/publications/{published_at}/sheets/{sheet_id}/analysis/ranking:
+    get:
+      operationId: analysisRanking
+      tags: [Analysis]
+      summary: Latest-period ranking
+      description: |
+        Returns all asset classes ranked by their value in the **most recent
+        period** present in the sheet's time-series.
+      parameters:
+        - $ref: "#/components/parameters/published_at"
+        - $ref: "#/components/parameters/sheet_id"
+      responses:
+        "200":
+          description: Ranking returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RankingAnalysisResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/v1/publications/{published_at}/sheets/{sheet_id}/analysis/series:
+    get:
+      operationId: analysisSeries
+      tags: [Analysis]
+      summary: Time-series for a single class
+      description: |
+        Returns the full time-series of `{period, value}` points for the
+        requested asset class.  `class_name` is **required**.
+      parameters:
+        - $ref: "#/components/parameters/published_at"
+        - $ref: "#/components/parameters/sheet_id"
+        - name: class_name
+          in: query
+          description: Asset class name (exact, case-insensitive).
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: Series returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SeriesAnalysisResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/v1/publications/{published_at}/sheets/{sheet_id}/analysis/dashboard:
+    get:
+      operationId: analysisDashboard
+      tags: [Analysis]
+      summary: Composite dashboard
+      description: |
+        Aggregates growth (top 5), ranking (top 10), and series data for a
+        selected class into a single response optimised for dashboard UIs.
+
+        If `class_name` is omitted, the class with the highest growth % is
+        selected automatically.
+      parameters:
+        - $ref: "#/components/parameters/published_at"
+        - $ref: "#/components/parameters/sheet_id"
+        - name: class_name
+          in: query
+          description: Asset class to highlight in the series panel (optional).
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Dashboard data returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardAnalysisResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+# ---------------------------------------------------------------------------
+# Components
+# ---------------------------------------------------------------------------
+components:
+
+  # ── Reusable parameters ───────────────────────────────────────────────────
+  parameters:
+
+    published_at:
+      name: published_at
+      in: path
+      required: true
+      description: Publication date in `YYYY-MM-DD` format.
+      schema:
+        type: string
+        pattern: '^\d{4}-\d{2}-\d{2}$'
+      example: "2026-03-14"
+
+    sheet_id:
+      name: sheet_id
+      in: path
+      required: true
+      description: Sheet identifier — either a **zero-based integer index** or the **exact sheet name**.
+      schema:
+        type: string
+        minLength: 1
+      example: "0"
+
+    rows_offset:
+      name: rows_offset
+      in: query
+      required: false
+      description: Zero-based offset for raw-row pagination.
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+
+    rows_limit:
+      name: rows_limit
+      in: query
+      required: false
+      description: Maximum number of raw rows to return (1 – 10 000).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 10000
+        default: 1000
+
+    normalized_offset:
+      name: normalized_offset
+      in: query
+      required: false
+      description: Zero-based offset for normalised-record pagination.
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+
+    normalized_limit:
+      name: normalized_limit
+      in: query
+      required: false
+      description: Maximum number of normalised records to return (1 – 10 000).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 10000
+        default: 1000
+
+    columns:
+      name: columns
+      in: query
+      required: false
+      description: Comma-separated list of column names to include.
+      schema:
+        type: string
+      example: "emissora,volume"
+
+    text:
+      name: text
+      in: query
+      required: false
+      description: Free-text search across all string columns (case-insensitive).
+      schema:
+        type: string
+
+  # ── Reusable responses ────────────────────────────────────────────────────
+  responses:
+
+    ValidationError:
+      description: Query or path parameters failed validation.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            status: error
+            error_code: VALIDATION_ERROR
+            message: Invalid query parameters
+            details:
+              validation_errors:
+                - field: rows_limit
+                  message: Input should be less than or equal to 10000
+                  type: less_than_equal
+                  input: 99999
+            timestamp: "2026-03-21T10:00:00.000000Z"
+            path: /api/v1/publications/2026-03-14
+
+    NotFound:
+      description: The requested resource was not found.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            status: error
+            error_code: PUBLICATION_NOT_FOUND
+            message: Publication not found for date 2026-03-21
+            details:
+              published_at: "2026-03-21"
+            timestamp: "2026-03-21T10:00:00.000000Z"
+            path: /api/v1/publications/2026-03-21
+
+    InternalError:
+      description: Unexpected server error.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            status: error
+            error_code: INTERNAL_ERROR
+            message: An unexpected error occurred
+            details: {}
+            timestamp: "2026-03-21T10:00:00.000000Z"
+            path: /api/v1/publications
+
+  # ── Schemas ───────────────────────────────────────────────────────────────
+  schemas:
+
+    # ── Primitives & shared ──────────────────────────────────────────────
+    HealthResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+
+    ErrorResponse:
+      type: object
+      required: [status, error_code, message, details, timestamp, path]
+      properties:
+        status:
+          type: string
+          enum: [error]
+        error_code:
+          type: string
+          description: Machine-readable error code.
+          examples:
+            - PUBLICATION_NOT_FOUND
+            - SHEET_NOT_FOUND
+            - CLASS_NOT_FOUND
+            - VALIDATION_ERROR
+            - INTERNAL_ERROR
+        message:
+          type: string
+          description: Human-readable error message.
+        details:
+          type: object
+          additionalProperties: true
+        timestamp:
+          type: string
+          format: date-time
+          description: ISO 8601 UTC timestamp.
+        path:
+          type: string
+          description: Request path that triggered the error.
+
+    PaginationInfo:
+      type: object
+      required: [total, offset, limit, returned, has_more]
+      properties:
+        total:
+          type: integer
+          minimum: 0
+        offset:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+        returned:
+          type: integer
+          minimum: 0
+        has_more:
+          type: boolean
+
+    Publication:
+      type: object
+      description: Metadata for a single ANBIMA bulletin publication.
+      required: [id, published_at]
+      properties:
+        id:
+          type: integer
+          description: ANBIMA CMS entry ID.
+        title:
+          type: [string, "null"]
+          description: Publication title from the CMS template.
+        published_at:
+          type: [string, "null"]
+          format: date
+          description: Publication date (`YYYY-MM-DD`).
+        detail_url:
+          type: [string, "null"]
+          format: uri
+          description: URL to the bulletin landing page on data.anbima.com.br.
+        slug:
+          type: [string, "null"]
+        excel_url:
+          type: [string, "null"]
+          format: uri
+          description: Direct URL to the Excel workbook.
+        iframe_url:
+          type: [string, "null"]
+          format: uri
+        site_path:
+          type: [string, "null"]
+
+    SheetSummary:
+      type: object
+      description: Summary metadata for a single sheet (no row data).
+      required: [sheet_index, sheet_name, columns, row_count, normalized_row_count]
+      properties:
+        sheet_index:
+          type: integer
+          minimum: 0
+        sheet_name:
+          type: string
+        columns:
+          type: array
+          items:
+            type: string
+        row_count:
+          type: integer
+          minimum: 0
+        normalized_row_count:
+          type: integer
+          minimum: 0
+
+    NormalizedRecord:
+      type: object
+      description: A single normalised record extracted from an Excel row.
+      properties:
+        sheet_name:
+          type: string
+        month:
+          type: [string, "null"]
+          description: "`YYYY-MM`"
+        date:
+          type: [string, "null"]
+          format: date
+        issuer:
+          type: [string, "null"]
+        instrument:
+          type: [string, "null"]
+        quantity:
+          type: [number, "null"]
+        volume:
+          type: [number, "null"]
+        sector:
+          type: [string, "null"]
+        segment:
+          type: [string, "null"]
+
+    WrappedRow:
+      type: object
+      description: A raw Excel row with envelope metadata.
+      required: [sheet_name, row_index, data]
+      properties:
+        sheet_name:
+          type: string
+        row_index:
+          type: integer
+          minimum: 0
+        data:
+          type: object
+          additionalProperties: true
+          description: Column → cell-value mapping.
+
+    SeriesPoint:
+      type: object
+      required: [period, value]
+      properties:
+        period:
+          type: string
+          description: "Month label in `YYYY-MM` format."
+          example: "2025-12"
+        value:
+          type: number
+
+    GrowthItem:
+      type: object
+      required: [class, start_period, end_period, start_value, end_value, growth_absolute]
+      properties:
+        class:
+          type: string
+        start_period:
+          type: string
+        end_period:
+          type: string
+        start_value:
+          type: number
+        end_value:
+          type: number
+        growth_absolute:
+          type: number
+        growth_percent:
+          type: [number, "null"]
+
+    RankingItem:
+      type: object
+      required: [class, period, value]
+      properties:
+        class:
+          type: string
+        period:
+          type: string
+        value:
+          type: number
+
+    # ── Publication responses ─────────────────────────────────────────────
+    PublicationListResponse:
+      type: object
+      required: [status, data]
+      properties:
+        status:
+          type: string
+          enum: [success]
+        data:
+          type: object
+          required: [publications, count, source_url]
+          properties:
+            publications:
+              type: array
+              items:
+                $ref: "#/components/schemas/Publication"
+            count:
+              type: integer
+              minimum: 0
+            source_url:
+              type: string
+              format: uri
+
+    PublicationDetailResponse:
+      type: object
+      required: [status, data]
+      properties:
+        status:
+          type: string
+          enum: [success]
+        data:
+          type: object
+          required: [publication, all_rows, all_rows_pagination, normalized_records, normalized_pagination, applied_filters]
+          properties:
+            publication:
+              $ref: "#/components/schemas/Publication"
+            all_rows:
+              type: array
+              items:
+                $ref: "#/components/schemas/WrappedRow"
+            all_rows_pagination:
+              $ref: "#/components/schemas/PaginationInfo"
+            normalized_records:
+              type: array
+              items:
+                $ref: "#/components/schemas/NormalizedRecord"
+            normalized_pagination:
+              $ref: "#/components/schemas/PaginationInfo"
+            applied_filters:
+              type: object
+              additionalProperties:
+                type: string
+
+    # ── Sheet responses ───────────────────────────────────────────────────
+    SheetListResponse:
+      type: object
+      required: [status, data]
+      properties:
+        status:
+          type: string
+          enum: [success]
+        data:
+          type: object
+          required: [publication, sheets]
+          properties:
+            publication:
+              $ref: "#/components/schemas/Publication"
+            sheets:
+              type: array
+              items:
+                $ref: "#/components/schemas/SheetSummary"
+
+    SheetDetailResponse:
+      type: object
+      required: [status, data]
+      properties:
+        status:
+          type: string
+          enum: [success]
+        data:
+          type: object
+          required: [publication, sheet, applied_filters]
+          properties:
+            publication:
+              $ref: "#/components/schemas/Publication"
+            sheet:
+              type: object
+              required: [sheet_index, sheet_name, columns, row_count, normalized_row_count, rows, rows_mode, rows_pagination, normalized_records, normalized_pagination]
+              properties:
+                sheet_index:
+                  type: integer
+                sheet_name:
+                  type: string
+                columns:
+                  type: array
+                  items:
+                    type: string
+                row_count:
+                  type: integer
+                normalized_row_count:
+                  type: integer
+                rows:
+                  type: array
+                  description: Wrapped or bare rows depending on `data_only`.
+                  items:
+                    oneOf:
+                      - $ref: "#/components/schemas/WrappedRow"
+                      - type: object
+                        additionalProperties: true
+                rows_mode:
+                  type: string
+                  enum: [wrapped, data_only]
+                rows_pagination:
+                  $ref: "#/components/schemas/PaginationInfo"
+                normalized_records:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/NormalizedRecord"
+                normalized_pagination:
+                  $ref: "#/components/schemas/PaginationInfo"
+            applied_filters:
+              type: object
+              additionalProperties:
+                type: string
+
+    TreatedSheetResponse:
+      type: object
+      required: [status, data]
+      properties:
+        status:
+          type: string
+          enum: [success]
+        data:
+          type: object
+          required: [publication, sheet]
+          properties:
+            publication:
+              $ref: "#/components/schemas/Publication"
+            sheet:
+              type: object
+              required: [sheet_index, sheet_name, columns, row_count, rows, rows_mode, rows_pagination]
+              properties:
+                sheet_index:
+                  type: integer
+                sheet_name:
+                  type: string
+                columns:
+                  type: array
+                  items:
+                    type: string
+                row_count:
+                  type: integer
+                rows:
+                  type: array
+                  items:
+                    type: object
+                    additionalProperties: true
+                rows_mode:
+                  type: string
+                  enum: [data_only]
+                rows_pagination:
+                  $ref: "#/components/schemas/PaginationInfo"
+
+    # ── Analysis responses ────────────────────────────────────────────────
+    GrowthAnalysisResponse:
+      type: object
+      required: [status, data]
+      properties:
+        status:
+          type: string
+          enum: [success]
+        data:
+          type: object
+          required: [publication, sheet, metric, items]
+          properties:
+            publication:
+              $ref: "#/components/schemas/Publication"
+            sheet:
+              $ref: "#/components/schemas/SheetRef"
+            metric:
+              type: string
+              enum: [class_growth]
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/GrowthItem"
+
+    RankingAnalysisResponse:
+      type: object
+      required: [status, data]
+      properties:
+        status:
+          type: string
+          enum: [success]
+        data:
+          type: object
+          required: [publication, sheet, metric, items]
+          properties:
+            publication:
+              $ref: "#/components/schemas/Publication"
+            sheet:
+              $ref: "#/components/schemas/SheetRef"
+            metric:
+              type: string
+              enum: [latest_ranking]
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/RankingItem"
+
+    SeriesAnalysisResponse:
+      type: object
+      required: [status, data]
+      properties:
+        status:
+          type: string
+          enum: [success]
+        data:
+          type: object
+          required: [publication, sheet, metric, class_name, items]
+          properties:
+            publication:
+              $ref: "#/components/schemas/Publication"
+            sheet:
+              $ref: "#/components/schemas/SheetRef"
+            metric:
+              type: string
+              enum: [class_series]
+            class_name:
+              type: string
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/SeriesPoint"
+
+    DashboardAnalysisResponse:
+      type: object
+      required: [status, data]
+      properties:
+        status:
+          type: string
+          enum: [success]
+        data:
+          type: object
+          required: [publication, sheet, metric, summary, growth, ranking, series]
+          properties:
+            publication:
+              $ref: "#/components/schemas/Publication"
+            sheet:
+              $ref: "#/components/schemas/SheetRef"
+            metric:
+              type: string
+              enum: [dashboard]
+            summary:
+              type: object
+              required: [classes_count, periods_count, selected_class]
+              properties:
+                classes_count:
+                  type: integer
+                periods_count:
+                  type: integer
+                selected_class:
+                  type: [string, "null"]
+            growth:
+              type: array
+              description: Top-5 growth items.
+              maxItems: 5
+              items:
+                $ref: "#/components/schemas/GrowthItem"
+            ranking:
+              type: array
+              description: Top-10 ranking items.
+              maxItems: 10
+              items:
+                $ref: "#/components/schemas/RankingItem"
+            series:
+              type: array
+              items:
+                $ref: "#/components/schemas/SeriesPoint"
+
+    # ── Shared sub-schemas ────────────────────────────────────────────────
+    SheetRef:
+      type: object
+      description: Lightweight sheet identifier used inside analysis responses.
+      required: [sheet_index, sheet_name]
+      properties:
+        sheet_index:
+          type: integer
+        sheet_name:
+          type: string

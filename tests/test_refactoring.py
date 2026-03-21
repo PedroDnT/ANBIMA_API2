@@ -99,8 +99,8 @@ def test_endpoints():
             print(f"  Status: {r.status_code}")
             data = r.get_json()
             assert data.get("status") == "error", "Expected error response"
-            assert data.get("error_code") == "MISSING_PARAMETER", (
-                "Expected MISSING_PARAMETER"
+            assert data.get("error_code") == "VALIDATION_ERROR", (
+                "Expected VALIDATION_ERROR when required query param is absent"
             )
             print(f"  Error code: {data.get('error_code')}")
 

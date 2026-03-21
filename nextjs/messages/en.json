@@ -1,0 +1,56 @@
+{
+  "nav": {
+    "brand": "ANBIMA Market",
+    "dashboard": "Dashboard",
+    "watchlist": "Watchlist",
+    "signIn": "Sign In",
+    "signUp": "Sign Up",
+    "docs": "Docs"
+  },
+  "home": {
+    "title": "ANBIMA Market Dashboard",
+    "subtitle": "Brazilian fixed-income market data, powered by ANBIMA",
+    "goToDashboard": "Go to Dashboard",
+    "healthCheck": "API Health"
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "selectPublication": "Select publication date",
+    "selectSheet": "Select sheet",
+    "loadingPublications": "Loading publications...",
+    "loadingSheets": "Loading sheets...",
+    "loadingData": "Loading data...",
+    "noPublications": "No publications available",
+    "noSheets": "No sheets available",
+    "growth": "Class Growth",
+    "ranking": "Asset Ranking",
+    "timeSeries": "Time Series",
+    "selectClass": "Select asset class",
+    "saveWatchlist": "Save to Watchlist",
+    "savedToWatchlist": "Saved!",
+    "signInToSave": "Sign in to save watchlists",
+    "absoluteGrowth": "Absolute Growth",
+    "percentGrowth": "% Growth",
+    "latestValue": "Latest Value",
+    "assetClass": "Asset Class",
+    "errorLoading": "Error loading data. Is the ANBIMA API running?"
+  },
+  "watchlist": {
+    "title": "My Watchlist",
+    "empty": "No saved items yet.",
+    "emptyHint": "Go to the Dashboard and save asset classes to your watchlist.",
+    "viewInDashboard": "View in Dashboard",
+    "delete": "Remove",
+    "signInRequired": "Please sign in to view your watchlist.",
+    "label": "Label",
+    "sheet": "Sheet",
+    "class": "Class",
+    "savedOn": "Saved on"
+  },
+  "common": {
+    "loading": "Loading...",
+    "error": "Error",
+    "retry": "Retry",
+    "back": "Back"
+  }
+}

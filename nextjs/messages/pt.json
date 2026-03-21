@@ -1,0 +1,56 @@
+{
+  "nav": {
+    "brand": "ANBIMA Mercado",
+    "dashboard": "Painel",
+    "watchlist": "Lista de Acompanhamento",
+    "signIn": "Entrar",
+    "signUp": "Cadastrar",
+    "docs": "Documentação"
+  },
+  "home": {
+    "title": "Painel de Mercado ANBIMA",
+    "subtitle": "Dados do mercado de renda fixa brasileiro, fornecidos pela ANBIMA",
+    "goToDashboard": "Ir ao Painel",
+    "healthCheck": "Status da API"
+  },
+  "dashboard": {
+    "title": "Painel",
+    "selectPublication": "Selecionar data de publicação",
+    "selectSheet": "Selecionar planilha",
+    "loadingPublications": "Carregando publicações...",
+    "loadingSheets": "Carregando planilhas...",
+    "loadingData": "Carregando dados...",
+    "noPublications": "Nenhuma publicação disponível",
+    "noSheets": "Nenhuma planilha disponível",
+    "growth": "Crescimento por Classe",
+    "ranking": "Ranking de Ativos",
+    "timeSeries": "Série Temporal",
+    "selectClass": "Selecionar classe de ativo",
+    "saveWatchlist": "Salvar na Lista",
+    "savedToWatchlist": "Salvo!",
+    "signInToSave": "Entre para salvar listas",
+    "absoluteGrowth": "Crescimento Absoluto",
+    "percentGrowth": "% de Crescimento",
+    "latestValue": "Valor Mais Recente",
+    "assetClass": "Classe de Ativo",
+    "errorLoading": "Erro ao carregar dados. A API ANBIMA está em execução?"
+  },
+  "watchlist": {
+    "title": "Minha Lista",
+    "empty": "Nenhum item salvo ainda.",
+    "emptyHint": "Acesse o Painel e salve classes de ativos na sua lista.",
+    "viewInDashboard": "Ver no Painel",
+    "delete": "Remover",
+    "signInRequired": "Faça login para ver sua lista de acompanhamento.",
+    "label": "Rótulo",
+    "sheet": "Planilha",
+    "class": "Classe",
+    "savedOn": "Salvo em"
+  },
+  "common": {
+    "loading": "Carregando...",
+    "error": "Erro",
+    "retry": "Tentar novamente",
+    "back": "Voltar"
+  }
+}

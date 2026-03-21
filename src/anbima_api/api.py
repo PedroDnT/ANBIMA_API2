@@ -5,7 +5,7 @@ import tempfile
 from copy import deepcopy
 from datetime import datetime
 from time import time
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 from urllib.request import Request, urlopen
 
 import pandas as pd
@@ -119,7 +119,7 @@ class ErrorResponse(BaseModel):
         }
     )
 
-    status: str = Field(default="error", const=True)
+    status: Literal["error"] = "error"
     error_code: str = Field(..., description="Machine-readable error code")
     message: str = Field(..., description="Human-readable error message")
     details: dict[str, Any] = Field(default_factory=dict)
@@ -139,7 +139,7 @@ class SuccessResponse(BaseModel):
         }
     )
 
-    status: str = Field(default="success", const=True)
+    status: Literal["success"] = "success"
     data: dict[str, Any] = Field(..., description="Response data payload")
 
 
@@ -1156,6 +1156,34 @@ def create_app():
     @app.get("/health")
     def health() -> tuple[dict[str, str], int]:
         return {"status": "ok"}, 200
+
+    @app.get("/api/v1/openapi.json")
+    def openapi_json():
+        """Serve the OpenAPI 3.1 specification as JSON."""
+        import json as _json
+        import yaml as _yaml
+        from pathlib import Path as _Path
+        from flask import Response as _Response
+
+        spec_path = _Path(__file__).resolve().parent.parent.parent / "docs" / "openapi.yaml"
+        with open(spec_path, "r", encoding="utf-8") as fh:
+            spec = _yaml.safe_load(fh)
+        return _Response(
+            _json.dumps(spec, ensure_ascii=False, indent=2),
+            status=200,
+            mimetype="application/json",
+        )
+
+    @app.get("/api/v1/openapi.yaml")
+    def openapi_yaml():
+        """Serve the OpenAPI 3.1 specification as YAML."""
+        from pathlib import Path as _Path
+        from flask import Response as _Response
+
+        spec_path = _Path(__file__).resolve().parent.parent.parent / "docs" / "openapi.yaml"
+        with open(spec_path, "r", encoding="utf-8") as fh:
+            content = fh.read()
+        return _Response(content, status=200, mimetype="application/yaml")
 
     @app.get("/api/v1/publications")
     def list_publications_v1():
