@@ -152,6 +152,7 @@ jq '.data.sheet.rows_pagination' response.json
 ## Rate Limits
 
 None currently implemented. Exercise responsible use.
+ls
 
 ## Development
 

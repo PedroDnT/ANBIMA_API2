@@ -1,6 +1,6 @@
 
 import sys
-from anbima_api import create_app
+from api.index import create_app
 
 # Run the ANBIMA XLSX API if --serve is provided as a command-line argument.
 
